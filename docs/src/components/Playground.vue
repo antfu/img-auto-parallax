@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { ImgAutoParallaxElement, ParallaxActiveRenderer, ParallaxRendererOption, ParallaxState } from 'img-auto-parallax'
 import type { Code } from '../code'
+import { Carousel, CarouselContent, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselViewport } from '@ui-sdk/vue/carousel'
 import { FileInput, FileInputDropzone, FileInputTrigger } from '@ui-sdk/vue/file-input'
 import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from '@ui-sdk/vue/tabs'
 import { MODEL_PRESETS } from 'img-auto-parallax'
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { code } from '../code'
 import { activeDownload, changedAttributes, clearDownloads, depthFor, parallaxProps, resetSettings, settings, usesTouchInput } from '../composables/settings'
 import { photos } from '../gallery'
@@ -30,7 +31,8 @@ const images = ref<PlaygroundImage[]>([
   photos['temple-path'],
   photos['stockholm-metro'],
 ])
-const current = shallowRef<PlaygroundImage>(images.value[0]!)
+const page = ref(1)
+const current = computed(() => images.value[page.value - 1]!)
 
 // ---- uploads --------------------------------------------------------------------
 
@@ -50,39 +52,23 @@ function onFiles(next: File[]): void {
       size: [probe.naturalWidth, probe.naturalHeight],
     }
     images.value = [image, ...images.value]
-    current.value = image
+    page.value = 1
   }
   probe.src = src
 }
 
 // ---- element state ----------------------------------------------------------------
 
-const subject = ref<ImgAutoParallaxElement>()
+const subjects = ref<ImgAutoParallaxElement[]>([])
+const subject = computed(() => subjects.value[0])
 const state = ref<ParallaxState>('static')
 const activeRenderer = ref<ParallaxActiveRenderer>('static')
 const touchInput = ref(false)
-let observer: MutationObserver | undefined
 onMounted(() => {
   touchInput.value = usesTouchInput()
   if (touchInput.value)
     settings.precompiled = true
-  const element = subject.value
-  if (!element)
-    return
-  const update = (): void => {
-    state.value = element.state
-    activeRenderer.value = element.stats.renderer
-    if (element.state === 'ready')
-      clearDownloads()
-  }
-  observer = new MutationObserver(update)
-  observer.observe(element, {
-    attributes: true,
-    attributeFilter: ['data-state', 'data-renderer'],
-  })
-  update()
 })
-onBeforeUnmount(() => observer?.disconnect())
 
 const downloadPercent = computed(() => {
   const download = activeDownload.value
@@ -118,14 +104,28 @@ const DEPTH_VERBS = {
 } as const
 const depthLabel = ref<string>()
 const fps = ref<number>()
-let statsTimer: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
+watch(subject, (element, _previous, onCleanup) => {
+  depthLabel.value = fps.value = undefined
+  if (!element)
+    return
+  const update = (): void => {
+    state.value = element.state
+    activeRenderer.value = element.stats.renderer
+    if (element.state === 'ready')
+      clearDownloads()
+  }
+  const observer = new MutationObserver(update)
+  observer.observe(element, {
+    attributes: true,
+    attributeFilter: ['data-state', 'data-renderer'],
+  })
+  update()
+
   let last: { frames: number, at: number } | undefined
   /** A `refresh()` is under way: stats still describe the reused map until it lands. */
   let refreshing = false
-  statsTimer = setInterval(() => {
-    const element = subject.value
-    if (!element || element.state !== 'ready') {
+  const statsTimer = setInterval(() => {
+    if (element.state !== 'ready') {
       depthLabel.value = fps.value = last = undefined
       refreshing = false
       return
@@ -152,8 +152,11 @@ onMounted(() => {
       : undefined
     last = { frames, at }
   }, 500)
-})
-onBeforeUnmount(() => clearInterval(statsTimer))
+  onCleanup(() => {
+    observer.disconnect()
+    clearInterval(statsTimer)
+  })
+}, { flush: 'post' })
 
 const statusLabel = computed(() => {
   const precompiled = usingPrecompiled.value
@@ -367,7 +370,7 @@ function columnBorders(index: number): string[] {
       </div>
     </Tabs>
 
-    <div class="flex flex-col min-w-0">
+    <Carousel v-model:page="page" loop aria-label="Playground photos" class="flex flex-col min-w-0">
       <div class="panel-head">
         <span class="flex gap-2 min-w-0 items-baseline">
           <span class="text-[var(--text)]">result</span>
@@ -378,17 +381,34 @@ function columnBorders(index: number): string[] {
           {{ statusLabel }}
         </span>
       </div>
-      <div class="p-4 bg-[var(--bg-raised)] flex-1 grid place-items-center">
-        <img-auto-parallax
-          ref="subject"
-          v-bind="parallaxProps"
-          :src="current.src"
-          :src-depth="settings.precompiled ? depthFor(current.src) : undefined"
-          :alt="current.alt"
-          :width="current.size?.[0]"
-          :height="current.size?.[1]"
-          style="width: 100%; height: clamp(280px, 42vw, 440px); object-fit: contain; background: transparent"
-        />
+      <div class="p-4 bg-[var(--bg-raised)] flex flex-1 items-center">
+        <CarouselViewport class="min-w-0 w-full [scrollbar-width:none]">
+          <CarouselContent>
+            <CarouselItem v-for="(image, index) in images" :key="image.src" class="basis-full min-w-0">
+              <img-auto-parallax
+                v-if="page === index + 1"
+                ref="subjects"
+                v-bind="parallaxProps"
+                :src="image.src"
+                :src-depth="settings.precompiled ? depthFor(image.src) : undefined"
+                :alt="image.alt"
+                :width="image.size?.[0]"
+                :height="image.size?.[1]"
+                class="bg-transparent h-[clamp(280px,42vw,440px)] w-full block object-contain"
+              />
+              <img
+                v-else
+                :src="image.src"
+                :alt="image.alt"
+                :width="image.size?.[0]"
+                :height="image.size?.[1]"
+                loading="lazy"
+                draggable="false"
+                class="h-[clamp(280px,42vw,440px)] w-full block object-contain"
+              >
+            </CarouselItem>
+          </CarouselContent>
+        </CarouselViewport>
       </div>
       <div class="panel-head py-2.5 border-t border-[var(--line)] border-b-0 gap-3 min-h-0">
         <template v-if="activeDownload">
@@ -425,21 +445,20 @@ function columnBorders(index: number): string[] {
             </div>
           </FileInputDropzone>
         </FileInput>
-        <button
-          v-for="image in images"
-          :key="image.src"
-          type="button"
-          class="p-0 border rounded-md shrink-0 h-12 w-12 transition overflow-hidden"
-          :class="image === current ? 'border-[var(--strong)]' : 'border-[var(--line)] opacity-60 hover:opacity-100'"
-          :aria-pressed="image === current"
-          :aria-label="`Use ${image.name}`"
-          :title="image.name"
-          @click="current = image"
-        >
-          <img :src="image.src" alt="" class="h-full w-full object-cover">
-        </button>
+        <CarouselIndicatorGroup aria-label="Choose a photo" class="flex gap-1.5">
+          <CarouselIndicator
+            v-for="(image, index) in images"
+            :key="image.src"
+            :page="index + 1"
+            class="p-0 border border-[var(--line)] rounded-md opacity-60 shrink-0 h-12 w-12 cursor-pointer transition overflow-hidden data-[selected]:border-[var(--strong)] data-[selected]:opacity-100 hover:opacity-100"
+            :aria-label="`Use ${image.name}`"
+            :title="image.name"
+          >
+            <img :src="image.src" alt="" class="h-full w-full object-cover">
+          </CarouselIndicator>
+        </CarouselIndicatorGroup>
       </div>
-    </div>
+    </Carousel>
   </div>
 
   <!-- controls -->
