@@ -498,6 +498,10 @@ img-auto-parallax {
   aspect-ratio: var(--hero-ratio);
 }
 
+.hero-viewport {
+  scrollbar-width: none;
+}
+
 /* Until the current photo can move: a shimmer behind it (where it has not painted yet) and a
    small label. Both wait a moment before showing, so a fast load never flashes them. */
 .hero-frame::before {

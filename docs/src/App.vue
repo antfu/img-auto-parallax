@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Carousel, CarouselContent, CarouselIndicator, CarouselIndicatorGroup, CarouselItem, CarouselViewport } from '@ui-sdk/vue/carousel'
 import { DEFAULTS } from 'img-auto-parallax'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { code } from './code'
@@ -154,16 +155,13 @@ const heroImages = [
   photos.umbrellas,
 ]
 const heroIndex = ref(0)
-const heroPaused = ref(false)
-/** Off screen the loop stops, so a resizing frame never shifts what you are reading. */
-const heroInView = ref(true)
+const heroAutoplay = ref(false)
 const heroFigure = ref<HTMLElement>()
-let heroObserver: IntersectionObserver | undefined
 const gyroCode = code('gyro')
 
 // The first photo opens as a plain <img>: still and sharp. Then, as in the intro video, the tag
 // types out to <img-auto-parallax> and motion and focus ease in. Once only; times are seconds after load.
-/** Typing starts once the cross-fade has settled. */
+/** Delay before typing the tag on the first photo. */
 const TYPE_AT = 1.3
 const TYPE_FOR = 0.9
 /** Motion and focus ease in over this long once the tag is complete. */
@@ -203,13 +201,10 @@ function finishHeroIntro(): void {
   heroClock.value = Infinity
 }
 watch(heroReady, (ready) => {
-  if (!ready)
-    return
-  if (!heroIntroDone) {
+  if (ready && !heroIntroDone) {
     heroIntroDone = true
     playHero()
   }
-  restartHero()
 })
 
 const heroTyped = computed(() => Math.round(Math.min(1, Math.max(0, (heroClock.value - TYPE_AT) / TYPE_FOR)) * SUFFIX.length))
@@ -252,33 +247,10 @@ const heroRatio = computed(() => {
   const [width, height] = heroImages[heroIndex.value]!.size
   return width / height
 })
-/** The photo fading out keeps its effect until it is gone; every other hidden one is a plain, GPU-free image. */
-const heroLeaving = ref<number>()
-let heroLeaveTimer: ReturnType<typeof setTimeout> | undefined
-watch(heroIndex, (_, previous) => {
-  // Moving on (or picking another photo) ends the intro: every later photo is live from the start.
-  finishHeroIntro()
-  heroLeaving.value = previous
-  clearTimeout(heroLeaveTimer)
-  heroLeaveTimer = setTimeout(() => (heroLeaving.value = undefined), 1000)
-})
+watch(heroIndex, finishHeroIntro)
 
-// Loop every 7 s; pause while the pointer is on the image, and for reduced motion.
-let heroTimer: ReturnType<typeof setInterval> | undefined
-function restartHero(): void {
-  clearInterval(heroTimer)
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches)
-    return
-  heroTimer = setInterval(() => {
-    if (!heroPaused.value && heroInView.value && heroReady.value && !document.hidden)
-      heroIndex.value = (heroIndex.value + 1) % heroImages.length
-  }, 7000)
-}
-function showHero(index: number): void {
-  heroIndex.value = index
-  restartHero()
-}
 onMounted(() => {
+  heroAutoplay.value = !matchMedia('(prefers-reduced-motion: reduce)').matches
   // A phone can already be tilting on first paint. An early tap also copies this
   // photo's settings into the viewer, so its strength must be ready from the start.
   if (usesTouchInput())
@@ -293,17 +265,8 @@ onMounted(() => {
     else if (element.state === 'unsupported' || element.state === 'error')
       heroDepth.value[index] = 'plain'
   })
-  heroObserver = new IntersectionObserver(([entry]) => {
-    heroInView.value = !!entry?.isIntersecting
-  }, { threshold: 0.5 })
-  heroObserver.observe(heroFigure.value!)
 })
-onBeforeUnmount(() => {
-  clearInterval(heroTimer)
-  cancelAnimationFrame(heroFrame)
-  heroObserver?.disconnect()
-  clearTimeout(heroLeaveTimer)
-})
+onBeforeUnmount(() => cancelAnimationFrame(heroFrame))
 
 const cdn = code('cdn')
 
@@ -398,50 +361,57 @@ const multiplierCode = code('multiplier')
         </div>
       </div>
 
-      <figure ref="heroFigure" class="hero-figure m-0 mx-auto" :style="{ '--hero-ratio': heroRatio }" @pointerenter="heroPaused = true" @pointerleave="heroPaused = false">
+      <figure ref="heroFigure" class="hero-figure m-0 mx-auto" :style="{ '--hero-ratio': heroRatio }">
         <GyroBanner />
-        <div class="panel">
-          <div class="border-b border-[var(--line)] relative">
-            <CodeBlock bare :code="heroTag" />
-            <span class="hero-status" :class="heroReady ? (heroLive ? 'live' : '') : 'loading'">
-              <span class="hero-dot" />{{ heroStatus }}
-            </span>
-          </div>
-          <!-- photos cross-fading in a loop; each estimates nothing (precompiled maps) -->
-          <div class="hero-frame relative overflow-hidden" :class="heroReady ? '' : 'loading'" :aria-busy="!heroReady">
-            <img-auto-parallax
-              v-for="(image, index) in heroImages"
-              :key="image.src"
-              v-bind="heroProps(index)"
-              :src="image.src"
-              :src-depth="depthFor(image.src)"
-              :alt="image.alt"
-              :disabled="index !== heroIndex && index !== heroLeaving"
-              class="transition-opacity duration-1000 inset-0 absolute"
-              :class="index === heroIndex ? 'opacity-100' : 'opacity-0 pointer-events-none'"
-              :aria-hidden="index === heroIndex ? undefined : 'true'"
-              style="width: 100%; height: 100%; object-fit: cover; background: transparent"
-              @load="heroLoaded[index] = true"
-              @parallax-ready="heroDepth[index] = 'ready'"
-              @parallax-error="heroDepth[index] = 'plain'"
-            />
-            <div class="hero-loading" aria-hidden="true">
-              <span class="hero-spinner" />loading depth
+        <Carousel
+          loop
+          aria-label="Featured photos"
+          :playing="heroReady && heroAutoplay"
+          :interval="7000"
+          @update:playing="heroAutoplay = $event"
+          @update:page="heroIndex = $event - 1"
+        >
+          <div class="panel">
+            <div class="border-b border-[var(--line)] relative">
+              <CodeBlock bare :code="heroTag" />
+              <span class="hero-status" :class="heroReady ? (heroLive ? 'live' : '') : 'loading'">
+                <span class="hero-dot" />{{ heroStatus }}
+              </span>
+            </div>
+            <div class="hero-frame relative overflow-hidden" :class="heroReady ? '' : 'loading'" :aria-busy="!heroReady">
+              <CarouselViewport class="hero-viewport h-full">
+                <CarouselContent class="h-full">
+                  <CarouselItem v-for="(image, index) in heroImages" :key="image.src" v-slot="{ state }" class="min-w-0 basis-full overflow-clip">
+                    <img-auto-parallax
+                      v-bind="heroProps(index)"
+                      :src="image.src"
+                      :src-depth="depthFor(image.src)"
+                      :alt="image.alt"
+                      :disabled="index !== heroIndex && !state.inView"
+                      style="display: block; width: 100%; height: 100%; object-fit: cover; background: transparent"
+                      @load="heroLoaded[index] = true"
+                      @parallax-ready="heroDepth[index] = 'ready'"
+                      @parallax-error="heroDepth[index] = 'plain'"
+                    />
+                  </CarouselItem>
+                </CarouselContent>
+              </CarouselViewport>
+              <div class="hero-loading" aria-hidden="true">
+                <span class="hero-spinner" />loading depth
+              </div>
             </div>
           </div>
-        </div>
-        <div class="mt-4 flex gap-1.5 justify-center">
-          <button
-            v-for="(image, index) in heroImages"
-            :key="image.src"
-            type="button"
-            class="carousel-dot p-0 border-0 rounded-full h-1.5 cursor-pointer transition-all"
-            :class="index === heroIndex ? 'w-5 bg-[var(--strong)]' : 'w-1.5 bg-[var(--faint)] hover:bg-[var(--muted)]'"
-            :aria-label="`Show ${image.name}`"
-            :aria-current="index === heroIndex"
-            @click="showHero(index)"
-          />
-        </div>
+          <CarouselIndicatorGroup aria-label="Choose a photo" class="mt-4 flex gap-1.5 justify-center">
+            <CarouselIndicator
+              v-for="(image, index) in heroImages"
+              :key="image.src"
+              :page="index + 1"
+              class="carousel-dot p-0 border-0 rounded-full h-1.5 cursor-pointer transition-all"
+              :class="index === heroIndex ? 'w-5 bg-[var(--strong)]' : 'w-1.5 bg-[var(--faint)] hover:bg-[var(--muted)]'"
+              :aria-label="`Show ${image.name}`"
+            />
+          </CarouselIndicatorGroup>
+        </Carousel>
       </figure>
     </header>
 
