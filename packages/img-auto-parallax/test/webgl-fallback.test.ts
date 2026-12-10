@@ -95,6 +95,19 @@ it.each([
   expect(image.dataset.renderer).toBe('static')
 })
 
+it('passes zoom to the renderer and redraws when it changes', async () => {
+  const { image, renderer } = mockWebGLPhoto()
+  document.body.append(image)
+  await vi.waitFor(() => expect(image.state).toBe('ready'))
+  image.setPointer(0.5, 0)
+  await vi.waitFor(() => expect(renderer.draw).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 'auto' })))
+  image.zoom = 'fixed'
+  expect(image.getAttribute('zoom')).toBe('fixed')
+  await vi.waitFor(() => expect(renderer.draw).toHaveBeenLastCalledWith(expect.objectContaining({ zoom: 'fixed' })))
+  image.setAttribute('zoom', 'bogus')
+  expect(image.zoom).toBe('auto')
+})
+
 it('keeps the plain photo without a depth map when WebGPU is unavailable', () => {
   vi.spyOn(runtime, 'hasWebGpu').mockReturnValue(false)
   const create = vi.spyOn(webgl, 'createWebGLRenderer')

@@ -4,7 +4,7 @@ import { resolveModel } from '../src/models'
 import { parseMultiplier, resolveMultiplier, stringifyMultiplier } from '../src/multiplier'
 import { fitWithin, inferenceSize, rgbaToNchw } from '../src/preprocess'
 import { scrollProgress } from '../src/scroll'
-import { dimensionToCss, easeFactor, parseEnum, parseNumber } from '../src/utils'
+import { dimensionToCss, easeFactor, parallaxZoom, parseEnum, parseNumber } from '../src/utils'
 
 describe('inferenceSize', () => {
   it('follows the aspect ratio and snaps to the patch size', () => {
@@ -248,5 +248,29 @@ describe('multiplier', () => {
     expect(resolveMultiplier(value, 'gyro')).toEqual([1, 2])
     expect(resolveMultiplier(value, 'sway')).toEqual([0, 0])
     expect(resolveMultiplier(value, 'manual')).toEqual([-1, 2])
+  })
+})
+
+describe('parallaxZoom', () => {
+  it('auto zooms with the pointer and rests at the plain image', () => {
+    expect(parallaxZoom('auto', [0, 0], 0.03, 0.5, 1)).toBe(1)
+    expect(parallaxZoom('auto', [0.5, 0], 0.03, 0.5, 1)).toBeCloseTo(0.985)
+    expect(parallaxZoom('auto', [1, -1], 0.03, 0.5, 1)).toBeCloseTo(0.97)
+  })
+
+  it('fixed keeps one scale with room for the largest shift', () => {
+    const full = parallaxZoom('auto', [1, 0], 0.03, 0.2, 1.5)
+    for (const pointer of [
+      [0, 0],
+      [0.3, -0.2],
+      [1, 1],
+    ] as const)
+      expect(parallaxZoom('fixed', pointer, 0.03, 0.2, 1.5)).toBeCloseTo(full)
+    // A multiplier can push the pointer past 1: still no edges.
+    expect(parallaxZoom('fixed', [2, 0], 0.03, 0.2, 1.5)).toBeCloseTo(parallaxZoom('auto', [2, 0], 0.03, 0.2, 1.5))
+  })
+
+  it('none never zooms', () => {
+    expect(parallaxZoom('none', [1, 1], 0.3, 0, 0.5)).toBe(1)
   })
 })

@@ -112,6 +112,16 @@ export type ParallaxIdle = 'none' | 'sway'
  */
 export type ParallaxFocusBlurOn = 'always' | 'hover'
 
+/**
+ * How the photo is scaled so shifted edges never show past the image:
+ * - `auto` (default): zoom in with the motion, just enough for the current shift,
+ *   so the resting frame matches the plain `<img>`
+ * - `fixed`: a constant zoom with room for the largest shift, so the scale never
+ *   changes while moving (the resting frame is slightly cropped)
+ * - `none`: no zoom; the edges stretch the nearest edge pixel where the photo shifts away
+ */
+export type ParallaxZoom = 'auto' | 'fixed' | 'none'
+
 /** What the canvas shows: the photo, or the estimated depth (near = bright). */
 export type ParallaxView = 'image' | 'depth'
 
@@ -146,6 +156,8 @@ export interface ParallaxOptions {
   strength?: number
   /** Nearness of the plane that stays still: 0 = background, 1 = foreground (default 0.5). */
   focusDepth?: number
+  /** How the photo is scaled to hide its shifted edges: `auto` (default), `fixed`, or `none`. */
+  zoom?: ParallaxZoom
   /** Easing time constant in ms; 0 follows the input immediately (default 150). */
   smoothing?: number
   /** Long side of the depth model input in px; higher is sharper and slower (default 518). */

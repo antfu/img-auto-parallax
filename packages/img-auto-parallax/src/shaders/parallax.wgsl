@@ -17,6 +17,8 @@ struct Uniforms {
   // 3 = only what is farther than `cutoff`, the gap filled (fill-background.wgsl).
   layer: f32,
   cutoff: f32,
+  // Scale around the centre so shifted edges stay inside the image (1 = none, see `parallaxZoom`).
+  zoom: f32,
 };
 
 @group(0) @binding(0) var<uniform> uniforms: Uniforms;
@@ -190,10 +192,8 @@ fn defocused(s: vec2f, n: f32, aspect: f32) -> vec4f {
 fn flat_layer(u: vec2f, o: vec2f, aspect: f32) -> vec4f {
   let is_background = uniforms.layer > 2.5;
   let plane = select((1.0 + uniforms.cutoff) * 0.5, uniforms.cutoff * 0.5, is_background);
-  let s = u - o * (plane - uniforms.focus);
-  if (any(s < vec2f(0.0)) || any(s > vec2f(1.0))) {
-    return vec4f(0.0);
-  }
+  // Past the edges (only without zoom), repeat the nearest edge pixel like the depth march does.
+  let s = clamp(u - o * (plane - uniforms.focus), vec2f(0.0), vec2f(1.0));
   let n = nearness_sample(s);
   var alpha = 1.0;
   if (uniforms.layer < 1.5) {
@@ -241,12 +241,7 @@ fn fs_main(@builtin(position) position: vec4f) -> @location(0) vec4f {
   // Offset in image heights so x and y move equally on screen.
   let o = -uniforms.pointer * uniforms.strength * vec2f(1.0 / aspect, 1.0);
 
-  // Zoom in just enough that shifted edges never reveal outside the image,
-  // scaled by the pointer so the resting frame matches the plain <img>.
-  let pull = max(abs(uniforms.pointer.x), abs(uniforms.pointer.y));
-  let reach = uniforms.strength * max(uniforms.focus, 1.0 - uniforms.focus) * pull;
-  let zoom = 1.0 - 2.0 * max(reach / aspect, reach);
-  let u = vec2f(0.5) + (uv - vec2f(0.5)) * zoom;
+  let u = vec2f(0.5) + (uv - vec2f(0.5)) * uniforms.zoom;
 
   if (uniforms.layer > 0.5) {
     return flat_layer(u, o, aspect);

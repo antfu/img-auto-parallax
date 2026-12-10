@@ -1,6 +1,8 @@
 import type { FitTransform } from './fit'
 import type { PrecompiledFrame } from './preprocess'
+import type { ParallaxZoom } from './types'
 import { quantizeNearness } from './storage'
+import { parallaxZoom } from './utils'
 
 interface DrawOptions {
   pointer: readonly [number, number]
@@ -8,6 +10,7 @@ interface DrawOptions {
   focus: number
   depthView: boolean
   fit: FitTransform
+  zoom?: ParallaxZoom
 }
 
 export interface WebGLRenderer {
@@ -167,11 +170,10 @@ export function createWebGLRenderer(canvas: HTMLCanvasElement): WebGLRenderer {
           throw new Error('The WebGL context was lost.')
         const { fit, pointer: [x, y], strength } = options
         // Match the WebGPU renderer's displacement in image heights and crop at the moving edges.
-        const reach = strength * Math.max(options.focus, 1 - options.focus) * Math.max(Math.abs(x), Math.abs(y))
         gl.uniform2f(scale, ...fit.scale)
         gl.uniform2f(offset, ...fit.offset)
         gl.uniform2f(shift, -x * strength / aspect, -y * strength)
-        gl.uniform1f(zoom, 1 - 2 * Math.max(reach / aspect, reach))
+        gl.uniform1f(zoom, parallaxZoom(options.zoom ?? 'auto', options.pointer, strength, options.focus, aspect))
         gl.uniform1f(focus, options.focus)
         gl.uniform1i(depthView, Number(options.depthView))
         gl.drawArrays(gl.TRIANGLES, 0, 3)

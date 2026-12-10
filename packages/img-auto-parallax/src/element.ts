@@ -6,7 +6,7 @@ import type { ParallaxMotion, ParallaxMotionFrame } from './motion'
 import type { ParallaxPipeline } from './pipeline'
 import type { ModelSession } from './runtime'
 import type { DepthMapCache, ModelCache, StoredDepthMap } from './storage'
-import type { ImgAutoParallaxEventMap, ParallaxActiveRenderer, ParallaxDepthSource, ParallaxErrorDetail, ParallaxFocusBlurOn, ParallaxIdle, ParallaxLayer, ParallaxMultiplier, ParallaxOptions, ParallaxRendererOption, ParallaxState, ParallaxStats, ParallaxTrigger, ParallaxTriggerTarget, ParallaxView } from './types'
+import type { ImgAutoParallaxEventMap, ParallaxActiveRenderer, ParallaxDepthSource, ParallaxErrorDetail, ParallaxFocusBlurOn, ParallaxIdle, ParallaxLayer, ParallaxMultiplier, ParallaxOptions, ParallaxRendererOption, ParallaxState, ParallaxStats, ParallaxTrigger, ParallaxTriggerTarget, ParallaxView, ParallaxZoom } from './types'
 import type { ParallaxViewport } from './viewport'
 import type { WebGLRenderer } from './webgl'
 import { estimateDepth, forgetDepth, getDepth, hasDepth, isDisposed, readModelDepth } from './depth-cache'
@@ -25,6 +25,8 @@ import { createParallaxViewport } from './viewport'
 const IDLES: readonly ParallaxIdle[] = ['none', 'sway']
 
 const VIEWS: readonly ParallaxView[] = ['image', 'depth']
+
+const ZOOMS: readonly ParallaxZoom[] = ['auto', 'fixed', 'none']
 
 const FOCUS_BLUR_ON: readonly ParallaxFocusBlurOn[] = ['always', 'hover']
 
@@ -61,6 +63,7 @@ export const DEFAULTS = {
   renderer: 'auto' as ParallaxRendererOption,
   strength: 0.03,
   focusDepth: 0.5,
+  zoom: 'auto' as ParallaxZoom,
   smoothing: 150,
   resolution: 518,
   trigger: 'auto' as ParallaxTrigger,
@@ -167,6 +170,7 @@ export class ImgAutoParallaxElement extends HTMLElement implements Required<Para
     'cache-depth-map',
     'strength',
     'focus-depth',
+    'zoom',
     'smoothing',
     'resolution',
     'trigger',
@@ -329,6 +333,14 @@ export class ImgAutoParallaxElement extends HTMLElement implements Required<Para
   /** Nearness of the plane that stays still: 0 = background, 1 = foreground (default 0.5). */
   get focusDepth(): number { return parseNumber(this.getAttribute('focus-depth'), DEFAULTS.focusDepth, 0, 1) }
   set focusDepth(value: number) { this.setAttribute('focus-depth', String(value)) }
+
+  /**
+   * How the photo is scaled so shifted edges never show past the image: `auto` (default)
+   * zooms in with the motion; `fixed` keeps one zoom with room for the largest shift, so
+   * the scale never changes; `none` does not zoom and repeats the edge pixels instead.
+   */
+  get zoom(): ParallaxZoom { return parseEnum(this.getAttribute('zoom'), ZOOMS, DEFAULTS.zoom) }
+  set zoom(value: ParallaxZoom) { this.setAttribute('zoom', value) }
 
   /** Easing time constant in ms; 0 follows the input immediately (default 150). */
   get smoothing(): number { return parseNumber(this.getAttribute('smoothing'), DEFAULTS.smoothing, 0, 5000) }
@@ -1180,6 +1192,7 @@ export class ImgAutoParallaxElement extends HTMLElement implements Required<Para
       pointer: motion.pointer,
       strength: this.strength,
       focus: this.focusDepth,
+      zoom: this.zoom,
       depthView: this.view === 'depth',
       fit: 'webgl' in view
         ? view.fitTransform(contentSize)

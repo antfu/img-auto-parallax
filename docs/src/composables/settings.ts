@@ -1,4 +1,4 @@
-import type { DepthModelPreset, ParallaxFocusBlurOn, ParallaxIdle, ParallaxRendererOption, ParallaxTrigger } from 'img-auto-parallax'
+import type { DepthModelPreset, ParallaxFocusBlurOn, ParallaxIdle, ParallaxRendererOption, ParallaxTrigger, ParallaxZoom } from 'img-auto-parallax'
 import { DEFAULT_MODEL, DEFAULTS, MODEL_PRESETS } from 'img-auto-parallax'
 import { computed, reactive } from 'vue'
 
@@ -8,6 +8,7 @@ export interface Settings {
   depthView: boolean
   strength: number
   focusDepth: number
+  zoom: ParallaxZoom
   smoothing: number
   resolution: number
   trigger: ParallaxTrigger
@@ -33,6 +34,7 @@ const LIBRARY_DEFAULTS: Readonly<Settings> = {
   depthView: false,
   strength: DEFAULTS.strength,
   focusDepth: DEFAULTS.focusDepth,
+  zoom: DEFAULTS.zoom,
   smoothing: DEFAULTS.smoothing,
   resolution: DEFAULTS.resolution,
   trigger: DEFAULTS.trigger,
@@ -103,6 +105,7 @@ export const parallaxProps = computed(() => ({
   view: settings.depthView ? 'depth' : 'image',
   strength: settings.strength,
   focusDepth: settings.focusDepth,
+  zoom: settings.zoom,
   smoothing: settings.smoothing,
   resolution: settings.resolution,
   trigger: settings.trigger,
@@ -132,6 +135,7 @@ export const changedAttributes = computed(() => {
   add('model', settings.model, LIBRARY_DEFAULTS.model)
   add('strength', settings.strength, LIBRARY_DEFAULTS.strength)
   add('focus-depth', settings.focusDepth, LIBRARY_DEFAULTS.focusDepth)
+  add('zoom', settings.zoom, LIBRARY_DEFAULTS.zoom)
   add('focus-blur', settings.focusBlur, LIBRARY_DEFAULTS.focusBlur)
   add('focus-blur-on', settings.focusBlurOn, LIBRARY_DEFAULTS.focusBlurOn)
   add('smoothing', settings.smoothing, LIBRARY_DEFAULTS.smoothing)

@@ -14,6 +14,7 @@ const COPIED = [
   'model',
   'strength',
   'focus-depth',
+  'zoom',
   'focus-blur',
   'focus-blur-on',
   'smoothing',

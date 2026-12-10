@@ -48,6 +48,7 @@ export type {
   ParallaxView,
   ParallaxViewport,
   ParallaxViewportOptions,
+  ParallaxZoom,
   PrecompiledFrame,
   PreparedFrame,
   PreparedModelInput,

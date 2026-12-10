@@ -1,12 +1,13 @@
 import type { Buffer, Compute, Effect, Gpu, Surface, Target, Texture } from 'vgpu'
 import type { DepthData } from './depth-processor'
 import type { FitTransform } from './fit'
-import type { ParallaxLayer } from './types'
+import type { ParallaxLayer, ParallaxZoom } from './types'
 import { compute, effect, frame, sampler, texture } from 'vgpu'
 import { sourceSize } from './preprocess'
 import fillBackgroundWgsl from './shaders/fill-background.wgsl'
 import focusWgsl from './shaders/focus.wgsl'
 import parallaxWgsl from './shaders/parallax.wgsl'
+import { parallaxZoom } from './utils'
 
 export const LAYER_INDEX: Readonly<Record<ParallaxLayer, 0 | 1 | 2 | 3>> = {
   image: 0,
@@ -59,6 +60,8 @@ export interface ParallaxDrawParams {
   readonly layer?: ParallaxLayer | 0 | 1 | 2 | 3
   /** Nearness threshold between foreground and background layers, 0..1 (default `0.6`). */
   readonly cutoff?: number
+  /** How the photo is scaled to hide its shifted edges (default `'auto'`). */
+  readonly zoom?: ParallaxZoom
 }
 
 /**
@@ -313,6 +316,7 @@ export function createParallaxRenderer(gpu: Gpu, label = 'img-auto-parallax'): P
           fit_offset: fit.offset,
           layer,
           cutoff,
+          zoom: parallaxZoom(params.zoom ?? 'auto', params.pointer, params.strength, params.focus, colourSize[0] / Math.max(colourSize[1], 1)),
         },
         nearness: depth.texture,
         colour: activeColour,
