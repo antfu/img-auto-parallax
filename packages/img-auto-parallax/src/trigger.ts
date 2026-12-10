@@ -104,11 +104,12 @@ export function resolveTrigger(
 
 /**
  * The page's scroll position along one axis, on the same scale as an image
- * scrolling past: 1 at the start (top / left), -1 at the end; 0 when it cannot scroll.
+ * scrolling past: 1 at the start (top / inline-start), -1 at the end; 0 when it cannot scroll.
+ * Handles negative `scrollLeft` values emitted by RTL (`dir="rtl"`) scroll containers.
  */
 export function documentScrollProgress(scroll: number, scrollSize: number, viewport: number): number {
   const range = scrollSize - viewport
   if (range <= 0)
     return 0
-  return Math.max(-1, Math.min(1, 1 - 2 * (scroll / range)))
+  return Math.max(-1, Math.min(1, 1 - 2 * (Math.abs(scroll) / range)))
 }

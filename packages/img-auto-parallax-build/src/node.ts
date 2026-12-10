@@ -183,13 +183,14 @@ export interface PrecomputeResult {
  * (same content, model and resolution) are skipped.
  */
 export async function precompute(patterns: string | string[], options: PrecomputeOptions = {}): Promise<PrecomputeResult> {
-  const cwd = resolve(options.cwd ?? process.cwd())
-  const suffix = options.suffix ?? '.depth.png'
+  const cwd = resolve(options.cwd ?? process.cwd()).normalize('NFC')
+  const suffix = (options.suffix ?? '.depth.png').normalize('NFC')
   const sourcesByOutput = new Map<string, string>()
   for (const pattern of Array.isArray(patterns)
     ? patterns
     : [patterns]) {
-    for await (const file of glob(pattern, { cwd })) {
+    for await (const rawFile of glob(pattern, { cwd })) {
+      const file = rawFile.normalize('NFC')
       const absolute = isAbsolute(file)
         ? file
         : join(cwd, file)

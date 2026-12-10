@@ -65,4 +65,9 @@ describe('documentScrollProgress', () => {
     expect(documentScrollProgress(2000, 3000, 1000)).toBe(-1)
     expect(documentScrollProgress(500, 1000, 1000)).toBe(0)
   })
+
+  it('handles negative scrollLeft values on RTL documents', () => {
+    expect(documentScrollProgress(-1000, 3000, 1000)).toBe(0)
+    expect(documentScrollProgress(-2000, 3000, 1000)).toBe(-1)
+  })
 })
