@@ -1,7 +1,7 @@
 {
   "name": "img-auto-parallax-build",
   "type": "module",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Build-time tools for img-auto-parallax: precompile depth maps with a Node API, a CLI and a Vite plugin",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",

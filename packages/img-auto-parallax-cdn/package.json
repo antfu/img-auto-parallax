@@ -1,7 +1,7 @@
 {
   "name": "img-auto-parallax-cdn",
   "type": "module",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "img-auto-parallax prebundled for CDNs: one <script type=\"module\">, no bundler or import map",
   "author": "Anthony Fu <anthonyfu117@hotmail.com>",
   "license": "MIT",
