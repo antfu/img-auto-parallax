@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Carousel, CarouselContent, CarouselItem, CarouselNext, CarouselPrevious, CarouselViewport } from '@ui-sdk/vue/carousel'
 import { Dialog, DialogBackdrop, DialogClose, DialogContent, DialogTitle } from '@ui-sdk/vue/dialog'
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 
@@ -23,21 +24,35 @@ const COPIED = [
 ] as const
 
 const open = ref(false)
-const attrs = shallowRef<Record<string, string>>({})
+const photos = shallowRef<Record<string, string>[]>([])
+const page = ref(1)
+const opener = shallowRef<HTMLButtonElement>()
+
+function photoAttrs(image: Element): Record<string, string> {
+  const attrs: Record<string, string> = {}
+  for (const name of COPIED) {
+    const value = image.getAttribute(name)
+    if (value !== null)
+      attrs[name] = value
+  }
+  return attrs
+}
 
 function onClick(event: MouseEvent): void {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey)
     return
-  const target = (event.target as Element | null)?.closest?.('img-auto-parallax')
+  const element = event.target as Element | null
+  const button = element?.closest<HTMLButtonElement>('[data-zoom-gallery] button')
+  const target = button?.querySelector('img-auto-parallax') ?? element?.closest('img-auto-parallax')
   if (!target || target.closest('[data-no-zoom], [data-slot="dialog-content"]') || target.hasAttribute('disabled'))
     return
-  const next: Record<string, string> = {}
-  for (const name of COPIED) {
-    const value = target.getAttribute(name)
-    if (value !== null)
-      next[name] = value
-  }
-  attrs.value = next
+  const gallery = button?.closest('[data-zoom-gallery]')
+  const images = gallery
+    ? Array.from(gallery.querySelectorAll('img-auto-parallax'))
+    : [target]
+  photos.value = images.map(photoAttrs)
+  page.value = images.indexOf(target) + 1
+  opener.value = button ?? undefined
   open.value = true
 }
 
@@ -48,19 +63,41 @@ onBeforeUnmount(() => document.removeEventListener('click', onClick))
 <template>
   <Dialog v-model:open="open">
     <DialogBackdrop class="zoom-backdrop" />
-    <DialogContent class="zoom-content">
+    <DialogContent class="zoom-content" :initial-focus="opener ? '.zoom-viewport' : undefined" :final-focus="opener">
       <DialogTitle class="sr-only">
-        {{ attrs.alt || 'Image' }}
+        {{ photos[page - 1]?.alt || 'Image' }}
       </DialogTitle>
+      <Carousel v-if="open && photos.length > 1" v-model:page="page" class="h-full" aria-label="Example photos">
+        <CarouselViewport class="zoom-viewport h-full" tabindex="0">
+          <CarouselContent class="h-full">
+            <CarouselItem v-for="(photo, index) in photos" :key="photo.src" class="zoom-slide basis-full min-w-0">
+              <img-auto-parallax
+                v-if="index + 1 === page"
+                v-bind="photo"
+                trigger="hover gyro"
+                trigger-hover-target="document"
+                class="zoom-image"
+              />
+              <img v-else :src="photo.src" :alt="photo.alt" loading="lazy">
+            </CarouselItem>
+          </CarouselContent>
+        </CarouselViewport>
+        <CarouselPrevious class="zoom-control zoom-previous" aria-label="Previous photo">
+          <span class="i-ph-caret-left" />
+        </CarouselPrevious>
+        <CarouselNext class="zoom-control zoom-next" aria-label="Next photo">
+          <span class="i-ph-caret-right" />
+        </CarouselNext>
+      </Carousel>
       <!-- The pointer anywhere in the viewer steers it, including the margin around the photo. -->
       <img-auto-parallax
-        v-if="open"
-        v-bind="attrs"
+        v-else-if="open"
+        v-bind="photos[0]"
         trigger="hover gyro"
         trigger-hover-target="document"
         class="zoom-image"
       />
-      <DialogClose class="zoom-close" aria-label="Close">
+      <DialogClose class="zoom-control zoom-close" aria-label="Close">
         <span class="i-ph-x" />
       </DialogClose>
     </DialogContent>
@@ -118,10 +155,24 @@ onBeforeUnmount(() => document.removeEventListener('click', onClick))
   border-radius: 8px;
 }
 
-.zoom-close {
+.zoom-viewport {
+  scrollbar-width: none;
+}
+
+.zoom-slide {
+  padding: clamp(16px, 5vmin, 56px);
+}
+
+.zoom-slide > .zoom-image,
+.zoom-slide > img {
+  position: static;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.zoom-control {
   position: fixed;
-  top: 16px;
-  right: 16px;
   display: grid;
   place-items: center;
   width: 36px;
@@ -133,7 +184,25 @@ onBeforeUnmount(() => document.removeEventListener('click', onClick))
   cursor: pointer;
 }
 
-.zoom-close:hover {
+.zoom-close {
+  top: 16px;
+  right: 16px;
+}
+
+.zoom-previous,
+.zoom-next {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.zoom-previous { left: 16px; }
+.zoom-next { right: 16px; }
+
+.zoom-control[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+.zoom-control:hover {
   background: rgb(255 255 255 / 0.15);
 }
 

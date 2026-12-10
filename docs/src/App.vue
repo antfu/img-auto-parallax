@@ -776,20 +776,27 @@ const multiplierCode = code('multiplier')
         </h2>
         <a href="#playground" class="text-sm muted transition hover:text-[var(--text)]">Try your own ↑</a>
       </div>
-      <div class="gap-3 columns-1 lg:columns-3 sm:columns-2">
-        <img-auto-parallax
+      <div data-zoom-gallery class="gap-3 columns-1 lg:columns-3 sm:columns-2">
+        <button
           v-for="image in gallery"
           :key="image.src"
-          v-bind="pageProps"
-          :src="image.src"
-          :src-depth="depthFor(image.src)"
-          :alt="image.alt"
-          :width="image.size[0]"
-          :height="image.size[1]"
-          loading="lazy"
-          class="mb-3 block break-inside-avoid"
-          style="border-radius: 8px"
-        />
+          type="button"
+          aria-haspopup="dialog"
+          :aria-label="`Open ${image.alt}`"
+          class="mb-3 p-0 border-0 bg-transparent w-full block cursor-zoom-in break-inside-avoid"
+        >
+          <img-auto-parallax
+            v-bind="pageProps"
+            :src="image.src"
+            :src-depth="depthFor(image.src)"
+            :alt="image.alt"
+            :width="image.size[0]"
+            :height="image.size[1]"
+            loading="lazy"
+            class="block"
+            style="border-radius: 8px"
+          />
+        </button>
       </div>
       <p class="text-xs muted mt-6">
         Photos from <a href="https://unsplash.com" class="underline underline-offset-2">Unsplash</a>; credits in
