@@ -321,6 +321,7 @@ const ATTRIBUTES = {
   'model': 'string',
   'strength': 'number',
   'focus-depth': 'number',
+  'zoom': 'string',
   'focus-blur': 'number',
   'smoothing': 'number',
   'resolution': 'number',

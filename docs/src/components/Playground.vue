@@ -225,6 +225,11 @@ const steerHint = computed(() => {
     ? 'move anywhere on the page'
     : 'hover the image'
 })
+const zoomOptions = [
+  { value: 'auto' as const, label: 'auto', description: 'Zooms in with the motion, just enough for the current shift, so the resting frame matches the plain <img>.' },
+  { value: 'fixed' as const, label: 'fixed', description: 'Keeps one constant zoom with room for the largest shift, so the scale never changes while moving.' },
+  { value: 'none' as const, label: 'none', description: 'Never zooms; repeats the nearest edge pixels where the photo shifts away.' },
+]
 const focusBlurOnOptions = [
   { value: 'always' as const, label: 'always', description: 'Keeps depth-of-field blur active at all times while focus follows the pointer, tilt, or sway.' },
   { value: 'hover' as const, label: 'hover', description: 'Applies blur only while the pointer is over the image and keeps it sharp otherwise.' },
@@ -263,6 +268,7 @@ const DESCRIPTIONS = {
   multiplierX: 'Horizontal motion scale. Negative values reverse direction and 0 locks the axis.',
   multiplierY: 'Vertical motion scale. Negative values reverse direction and 0 locks the axis.',
   focusDepth: 'Depth plane that stays still, from 0 for the background to 1 for the foreground.',
+  zoom: 'How the photo is scaled so shifted edges never show: auto zooms with motion, fixed keeps a constant scale, and none repeats edge pixels.',
   focusBlur: 'Depth-of-field blur strength for areas closer or farther than the current focus point.',
   focusBlurOn: 'Whether blur stays on continuously or appears only while hovering the image.',
   disabled: 'Renders as a plain <img> with no model download and no GPU work.',
@@ -483,6 +489,7 @@ function columnBorders(index: number): string[] {
 
         <template v-else-if="column.id === 'look'">
           <RangeControl v-model="settings.focusDepth" label="focus-depth" :description="DESCRIPTIONS.focusDepth" :min="0" :max="1" :step="0.01" :format="plain" />
+          <ChoiceControl v-model="settings.zoom" label="zoom" :description="DESCRIPTIONS.zoom" :options="zoomOptions" />
           <div class="gap-4 grid transition-opacity" :class="usingWebGL ? 'opacity-40' : ''">
             <RangeControl v-model="settings.focusBlur" label="focus-blur" :description="DESCRIPTIONS.focusBlur + (usingWebGL ? WEBGL_NOTE : '')" :min="0" :max="1" :step="0.05" :format="(v: number) => v ? v.toFixed(2) : 'off'" />
             <ChoiceControl v-model="settings.focusBlurOn" label="focus-blur-on" :description="DESCRIPTIONS.focusBlurOn + (usingWebGL ? WEBGL_NOTE : '')" :options="focusBlurOnOptions" />
